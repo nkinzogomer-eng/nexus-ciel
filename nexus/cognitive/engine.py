@@ -14,6 +14,7 @@ from nexus.planning import (
     PostconditionNotMet,
     Step,
 )
+from nexus.memory import MemoryAdvisor
 
 from .models import (
     CognitiveCycle,
@@ -26,6 +27,7 @@ from .models import (
     StrategyCandidate,
     StrategySelection,
 )
+from .natural import GoalInputAnalysis, NaturalGoalInterpreter
 
 if TYPE_CHECKING:
     from nexus.core.mission_journal import MissionJournal
@@ -386,6 +388,7 @@ class CognitiveEngine:
         plan_engine: PlanEngine,
         action_executor: Any | None = None,
         journal: MissionJournal | None = None,
+        memory_advisor: MemoryAdvisor | None = None,
         cycles: Iterable[CognitiveCycle] | None = None,
         on_change: Callable[[], None] | None = None,
         mode: Literal["CORE_ONLY", "AI_ENABLED"] = "CORE_ONLY",
@@ -394,6 +397,7 @@ class CognitiveEngine:
         self.plan_engine = plan_engine
         self.action_executor = action_executor
         self.journal = journal
+        self.memory_advisor = memory_advisor
         self._on_change = on_change or (lambda: None)
         self.mode = "AI_ENABLED" if ai_enabled is True else ("CORE_ONLY" if ai_enabled is False else mode)
         self._lock = RLock()
@@ -418,6 +422,21 @@ class CognitiveEngine:
                 available_information=set(goal.known_facts),
                 constraints=mission.constraints,
             )
+            memory_advice = None
+            if self.memory_advisor is not None:
+                memory_advice = self.memory_advisor.consult(
+                    mission.objective,
+                    scope=[str(item) for item in goal.constraints.get("memory_scope", [])],
+                )
+                decision = decision.model_copy(
+                    update={
+                        "evidence": [
+                            *decision.evidence,
+                            "memory retrieval is advisory and not proof",
+                            *[f"memory:{record_id}" for record_id in memory_advice.record_ids],
+                        ]
+                    }
+                )
             chosen = next(candidate for candidate in candidates if candidate.strategy_id == selection.strategy_id)
             per_step = round(chosen.estimated_cost_usd / len(chosen.planned_steps), 10)
             step_by_subgoal = {
@@ -431,7 +450,13 @@ class CognitiveEngine:
                     title=title,
                     action_ref=(f"tool:{action_tool}" if action_tool else f"cognitive:{chosen.strategy_id}:{index}"),
                     depends_on=[],
-                    postconditions=[DeterministicCondition(key="ok", expected=True)],
+                    postconditions=[
+                        DeterministicCondition(key="ok", expected=True),
+                        *[
+                            DeterministicCondition(key=str(key), expected=value)
+                            for key, value in goal.constraints.get("expected_observations", {}).items()
+                        ],
+                    ],
                     idempotency_key=f"cognitive:{mission.mission_id}:{chosen.strategy_id}:{index}",
                     budget_usd=per_step,
                 )
@@ -467,9 +492,36 @@ class CognitiveEngine:
                 status="running",
             )
             self._cycles[cycle.cycle_id] = cycle
-            self._event(cycle, "cognitive_cycle_started", {"plan_id": str(plan.plan_id)})
+            self._event(
+                cycle,
+                "cognitive_cycle_started",
+                {
+                    "plan_id": str(plan.plan_id),
+                    "memory_record_ids": [] if memory_advice is None else memory_advice.record_ids,
+                    "memory_advisory_only": memory_advice is not None,
+                },
+            )
             self._changed()
             return cycle
+
+    def understand_natural(self, text: str) -> GoalInputAnalysis:
+        """Return a bounded interpretation without creating or executing a mission."""
+        return NaturalGoalInterpreter().interpret(text)
+
+    def start_natural(
+        self,
+        text: str,
+        *,
+        budget_usd: float | None = None,
+        action_tool: str | None = None,
+    ) -> CognitiveCycle:
+        """Start only an accepted natural goal; blocking ambiguity is not guessed."""
+        analysis = self.understand_natural(text)
+        if analysis.is_blocked:
+            raise MissionCompilationError(
+                "clarification required: " + "; ".join(analysis.blocking_questions)
+            )
+        return self.start(analysis.to_goal(), budget_usd=budget_usd, action_tool=action_tool)
 
     def execute_action(
         self,
@@ -604,12 +656,14 @@ class CognitiveEngine:
         plan_engine: PlanEngine,
         action_executor: Any | None = None,
         journal: MissionJournal | None = None,
+        memory_advisor: MemoryAdvisor | None = None,
         on_change: Callable[[], None] | None = None,
     ) -> "CognitiveEngine":
         return cls(
             plan_engine=plan_engine,
             action_executor=action_executor,
             journal=journal,
+            memory_advisor=memory_advisor,
             cycles=[CognitiveCycle.model_validate(item) for item in plans],
             on_change=on_change,
         )

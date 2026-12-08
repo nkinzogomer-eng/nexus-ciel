@@ -7,13 +7,14 @@ from typing import Any, Protocol
 from uuid import UUID
 
 from nexus.core import NexusRuntime
-from nexus.actions import ActionExecutor, ToolRegistry
+from nexus.actions import ActionExecutor, ApprovalLedger, ToolRegistry
 from nexus.cognitive import CognitiveEngine
 from nexus.core.capability_registry import CapabilityRegistry
 from nexus.core.mission_journal import JournalEntry, MissionJournal
 from nexus.core.state_graph import StateGraph
 from nexus.planning import PlanEngine
 from nexus.schemas import Capability, Mission, MissionState, Report
+from nexus.memory import FileMemoryRepository, MemoryAdvisor
 
 
 class SnapshotStore(Protocol):
@@ -110,10 +111,18 @@ class PersistentRuntime(NexusRuntime):
     SNAPSHOT_SCHEMA_VERSION = 1
     INTERRUPTION_POLICY = "controlled_abandon"
 
-    def __init__(self, store: SnapshotStore, router: object | None = None) -> None:
+    def __init__(self, store: SnapshotStore, router: object | None = None,
+                 workspace_root: str | Path | None = None,
+                 memory_repository: Any | None = None,
+                 memory_path: str | Path | None = None) -> None:
         self._store = store
         self._loading = True
         self.recovered_interruptions: list[str] = []
+        if memory_repository is not None and memory_path is not None:
+            raise ValueError("provide memory_repository or memory_path, not both")
+        self.memory_repository = memory_repository or (
+            FileMemoryRepository(memory_path) if memory_path is not None else None
+        )
         super().__init__(router=router)
         snapshot = store.load() or self._empty_snapshot()
         self._validate_snapshot(snapshot)
@@ -124,18 +133,21 @@ class PersistentRuntime(NexusRuntime):
         self.plan_engine = PlanEngine.from_snapshot(
             snapshot.get("plans", []), journal=self.journal, on_change=self._flush
         )
-        self.tool_registry = ToolRegistry.deterministic()
+        self.tool_registry = ToolRegistry.deterministic(workspace_root=workspace_root)
+        self.approval_ledger = ApprovalLedger.from_snapshot(snapshot.get("approvals", []))
         self.action_executor = ActionExecutor.from_snapshot(
             snapshot.get("actions", []),
             self.tool_registry,
             journal=self.journal,
             on_change=self._flush,
+            approval_ledger=self.approval_ledger,
         )
         self.cognitive_engine = CognitiveEngine.from_snapshot(
             snapshot.get("cognitive", []),
             plan_engine=self.plan_engine,
             action_executor=self.action_executor,
             journal=self.journal,
+            memory_advisor=MemoryAdvisor(self.memory_repository) if self.memory_repository is not None else None,
             on_change=self._flush,
         )
         self.registry = PersistentCapabilityRegistry(
@@ -164,6 +176,7 @@ class PersistentRuntime(NexusRuntime):
             "plans": [],
             "cognitive": [],
             "actions": [],
+            "approvals": [],
         }
 
     def _load_states(self, snapshot: dict[str, Any]) -> list[MissionState]:
@@ -272,4 +285,5 @@ class PersistentRuntime(NexusRuntime):
             "plans": self.plan_engine.snapshot(),
             "cognitive": self.cognitive_engine.snapshot(),
             "actions": self.action_executor.snapshot(),
+            "approvals": self.approval_ledger.snapshot(),
         }
