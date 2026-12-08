@@ -14,6 +14,7 @@ from nexus.core.mission_journal import JournalEntry, MissionJournal
 from nexus.core.state_graph import StateGraph
 from nexus.planning import PlanEngine
 from nexus.schemas import Capability, Mission, MissionState, Report
+from nexus.memory import FileMemoryRepository, MemoryAdvisor
 
 
 class SnapshotStore(Protocol):
@@ -111,10 +112,17 @@ class PersistentRuntime(NexusRuntime):
     INTERRUPTION_POLICY = "controlled_abandon"
 
     def __init__(self, store: SnapshotStore, router: object | None = None,
-                 workspace_root: str | Path | None = None) -> None:
+                 workspace_root: str | Path | None = None,
+                 memory_repository: Any | None = None,
+                 memory_path: str | Path | None = None) -> None:
         self._store = store
         self._loading = True
         self.recovered_interruptions: list[str] = []
+        if memory_repository is not None and memory_path is not None:
+            raise ValueError("provide memory_repository or memory_path, not both")
+        self.memory_repository = memory_repository or (
+            FileMemoryRepository(memory_path) if memory_path is not None else None
+        )
         super().__init__(router=router)
         snapshot = store.load() or self._empty_snapshot()
         self._validate_snapshot(snapshot)
@@ -139,6 +147,7 @@ class PersistentRuntime(NexusRuntime):
             plan_engine=self.plan_engine,
             action_executor=self.action_executor,
             journal=self.journal,
+            memory_advisor=MemoryAdvisor(self.memory_repository) if self.memory_repository is not None else None,
             on_change=self._flush,
         )
         self.registry = PersistentCapabilityRegistry(

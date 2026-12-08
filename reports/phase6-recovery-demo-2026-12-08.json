@@ -1,0 +1,9 @@
+{
+  "child_returncode": -9,
+  "dangerous_action_replayed": false,
+  "episode_restored": true,
+  "interruption": "SIGKILL",
+  "memory_checksum_verified": true,
+  "record_restored": true,
+  "status": "passed"
+}

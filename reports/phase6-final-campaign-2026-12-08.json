@@ -1,0 +1,40 @@
+{
+  "status": "PARTIALLY_VALIDATED",
+  "autonomy_claim": false,
+  "repository": "nkinzogomer-eng/nexus-ciel",
+  "branch": "release/ciel-phase6-memory-learning-validation",
+  "base_sha": "e1f4177b22e9ac98bcfedfb2fed4d05326ece3b2",
+  "final_sha": "pending_delivery_commit",
+  "tests": {
+    "collected": 140,
+    "passed": 138,
+    "skipped": 2,
+    "skip_reason": "NEXUS_DATABASE_URL is required for the live PostgreSQL persistence and SIGKILL database gates"
+  },
+  "evidence": {
+    "audit": "reports/phase6-audit-2026-12-08.md",
+    "memory_learning_tests": "tests/test_phase6_memory_learning.py",
+    "integration_tests": "tests/test_phase6_integration.py",
+    "migration": "alembic/versions/20261208_1400_create_memory_tables.py",
+    "benchmark": "reports/phase6-benchmark-2026-12-08.json",
+    "real_external_call": "reports/phase6-external-probe-2026-12-08.json",
+    "process_recovery": "reports/phase6-recovery-demo-2026-12-08.json"
+  },
+  "results": {
+    "memory_persistence": "passed_file_checksum_backend; postgres_live_pending",
+    "retrieval": "passed_deterministic_advisory_only",
+    "contradictions": "passed_quarantine_without_silent_overwrite",
+    "learning": "passed_candidate_then_two_mission_confirmation",
+    "benchmark": "measured_no_difference_on_three_bounded_cases",
+    "external_tool": "real_https_response_received; business_result_unverified",
+    "sigkill_recovery": "passed_memory_restore_without_dangerous_replay",
+    "core_only": "passed"
+  },
+  "limitations": [
+    "No autonomous multi-hour claim",
+    "No PostgreSQL live proof in this run",
+    "No automatic replay of uncertain external actions",
+    "No general semantic relevance proof",
+    "Learning cannot modify permissions, budgets, policies, approvals, recovery, or code"
+  ]
+}

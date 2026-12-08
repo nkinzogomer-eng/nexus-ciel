@@ -1,0 +1,13 @@
+{
+  "attempts": 1,
+  "endpoint": "https://api.github.com/repos/nkinzogomer-eng/nexus-ciel",
+  "observed_fields": {
+    "default_branch": "main",
+    "full_name": "nkinzogomer-eng/nexus-ciel"
+  },
+  "response_received": true,
+  "result_verified": false,
+  "status": "real_external_call_completed",
+  "tool": "external.read_allowlisted_json",
+  "verification_boundary": "HTTP 200 and JSON syntax only; business result remains unverified"
+}
