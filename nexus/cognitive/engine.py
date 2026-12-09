@@ -14,6 +14,7 @@ from nexus.planning import (
     PostconditionNotMet,
     Step,
 )
+from nexus.memory import MemoryAdvisor
 
 from .models import (
     CognitiveCycle,
@@ -387,6 +388,7 @@ class CognitiveEngine:
         plan_engine: PlanEngine,
         action_executor: Any | None = None,
         journal: MissionJournal | None = None,
+        memory_advisor: MemoryAdvisor | None = None,
         cycles: Iterable[CognitiveCycle] | None = None,
         on_change: Callable[[], None] | None = None,
         mode: Literal["CORE_ONLY", "AI_ENABLED"] = "CORE_ONLY",
@@ -395,6 +397,7 @@ class CognitiveEngine:
         self.plan_engine = plan_engine
         self.action_executor = action_executor
         self.journal = journal
+        self.memory_advisor = memory_advisor
         self._on_change = on_change or (lambda: None)
         self.mode = "AI_ENABLED" if ai_enabled is True else ("CORE_ONLY" if ai_enabled is False else mode)
         self._lock = RLock()
@@ -419,6 +422,21 @@ class CognitiveEngine:
                 available_information=set(goal.known_facts),
                 constraints=mission.constraints,
             )
+            memory_advice = None
+            if self.memory_advisor is not None:
+                memory_advice = self.memory_advisor.consult(
+                    mission.objective,
+                    scope=[str(item) for item in goal.constraints.get("memory_scope", [])],
+                )
+                decision = decision.model_copy(
+                    update={
+                        "evidence": [
+                            *decision.evidence,
+                            "memory retrieval is advisory and not proof",
+                            *[f"memory:{record_id}" for record_id in memory_advice.record_ids],
+                        ]
+                    }
+                )
             chosen = next(candidate for candidate in candidates if candidate.strategy_id == selection.strategy_id)
             per_step = round(chosen.estimated_cost_usd / len(chosen.planned_steps), 10)
             step_by_subgoal = {
@@ -474,7 +492,15 @@ class CognitiveEngine:
                 status="running",
             )
             self._cycles[cycle.cycle_id] = cycle
-            self._event(cycle, "cognitive_cycle_started", {"plan_id": str(plan.plan_id)})
+            self._event(
+                cycle,
+                "cognitive_cycle_started",
+                {
+                    "plan_id": str(plan.plan_id),
+                    "memory_record_ids": [] if memory_advice is None else memory_advice.record_ids,
+                    "memory_advisory_only": memory_advice is not None,
+                },
+            )
             self._changed()
             return cycle
 
@@ -630,12 +656,14 @@ class CognitiveEngine:
         plan_engine: PlanEngine,
         action_executor: Any | None = None,
         journal: MissionJournal | None = None,
+        memory_advisor: MemoryAdvisor | None = None,
         on_change: Callable[[], None] | None = None,
     ) -> "CognitiveEngine":
         return cls(
             plan_engine=plan_engine,
             action_executor=action_executor,
             journal=journal,
+            memory_advisor=memory_advisor,
             cycles=[CognitiveCycle.model_validate(item) for item in plans],
             on_change=on_change,
         )

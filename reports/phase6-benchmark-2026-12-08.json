@@ -1,0 +1,46 @@
+{
+  "autonomy_claim": false,
+  "cases": [
+    {
+      "case_id": "heldout-report",
+      "expected_success": true,
+      "objective": "verify report outputs"
+    },
+    {
+      "case_id": "heldout-calculation",
+      "expected_success": true,
+      "objective": "calculate verified total"
+    },
+    {
+      "case_id": "heldout-checkpoint",
+      "expected_success": true,
+      "objective": "checkpoint a controlled workspace"
+    }
+  ],
+  "memory_disabled": {
+    "average_evidence_quality": 1.0,
+    "cases": 3,
+    "clarifications": 0,
+    "error_count": 0,
+    "memory_enabled": false,
+    "repeated_errors": 0,
+    "success_rate": 1.0,
+    "total_cost": 0.6000000000000001,
+    "total_duration_s": 6.0,
+    "unnecessary_actions": 0
+  },
+  "memory_enabled": {
+    "average_evidence_quality": 1.0,
+    "cases": 3,
+    "clarifications": 0,
+    "error_count": 0,
+    "memory_enabled": true,
+    "repeated_errors": 0,
+    "success_rate": 1.0,
+    "total_cost": 0.6000000000000001,
+    "total_duration_s": 6.0,
+    "unnecessary_actions": 0
+  },
+  "simulation": false,
+  "status": "measured_bounded_core_benchmark"
+}
