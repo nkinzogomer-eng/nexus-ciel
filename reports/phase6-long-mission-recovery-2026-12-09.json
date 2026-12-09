@@ -1,0 +1,61 @@
+{
+  "automatic_resume": false,
+  "budget_usd": 3.0,
+  "child_returncode": -9,
+  "controlled_abandon_report": {
+    "actions": [
+      {
+        "cost_avoided_usd": 0.0,
+        "cost_usd": 0.0,
+        "escalated": false,
+        "provider": "persistent_runtime",
+        "reason": "controlled abandon",
+        "stage": "recovery"
+      }
+    ],
+    "cost_usd": 0.0,
+    "duration_s": 0.0,
+    "generated_at": "2026-12-09T16:21:38.074616Z",
+    "guard_events": [],
+    "iterations": 1,
+    "learned": {
+      "capabilities_touched": [],
+      "skill_cards": []
+    },
+    "mission_id": "6d6b2023-7a11-4663-868f-8a32dee31d8b",
+    "objective": "controlled multi-step persistence recovery",
+    "output": null,
+    "schema_version": 1,
+    "summary": "mission interrupted by crash; durable state recovered but automatic resume is disabled",
+    "validation": {
+      "criteria": [
+        {
+          "name": "durable state recovered",
+          "passed": true
+        },
+        {
+          "name": "automatic resume disabled by policy",
+          "passed": false
+        }
+      ],
+      "recovery_policy": "controlled_abandon"
+    },
+    "verdict": "FAIL"
+  },
+  "data_loss_observed": false,
+  "interruption": "SIGKILL",
+  "journal_chain_valid": true,
+  "journal_entries_restored": 11,
+  "mission_id": "6d6b2023-7a11-4663-868f-8a32dee31d8b",
+  "mission_status_after_restart": "abandoned",
+  "plan_id": "e52a2a71-d8ef-4c4b-bab3-026f1114e65b",
+  "remaining_budget_usd": 2.8,
+  "spent_cost_usd": 0.2,
+  "status": "passed",
+  "step_statuses_after_restart": {
+    "collect": "verified",
+    "publish": "planned",
+    "verify": "uncertain"
+  },
+  "uncertain_action_replayed": false
+}
